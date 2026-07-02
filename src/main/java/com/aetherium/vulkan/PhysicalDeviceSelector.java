@@ -1,5 +1,6 @@
 package com.aetherium.vulkan;
 
+import static org.lwjgl.vulkan.KHRDynamicRendering.*;
 import static org.lwjgl.vulkan.KHRSurface.*;
 import static org.lwjgl.vulkan.VK10.*;
 import static org.lwjgl.vulkan.VK11.*;
@@ -337,38 +338,58 @@ public final class PhysicalDeviceSelector {
         boolean multiDrawIndirect = false;
 
         if (apiMajor > 1 || (apiMajor == 1 && apiMinor >= 1)) {
-            // Build feature chain: features2 -> vk12 -> vk13
-            VkPhysicalDeviceVulkan13Features vk13 =
-                VkPhysicalDeviceVulkan13Features.calloc(stack).sType(
-                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
-                );
+            long nextChain = VK_NULL_HANDLE;
 
-            VkPhysicalDeviceVulkan12Features vk12 =
-                VkPhysicalDeviceVulkan12Features.calloc(stack)
-                    .sType(
-                        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES
-                    )
-                    .pNext(vk13.address());
+            VkPhysicalDeviceVulkan13Features vk13 = null;
+            VkPhysicalDeviceVulkan12Features vk12 = null;
+            VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingFeatures = null;
 
-            VkPhysicalDeviceFeatures2 features2 =
-                VkPhysicalDeviceFeatures2.calloc(stack)
-                    .sType(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2)
-                    .pNext(vk12.address());
+            if (apiMajor > 1 || (apiMajor == 1 && apiMinor >= 3)) {
+                vk13 = VkPhysicalDeviceVulkan13Features.calloc(stack)
+                    .sType(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES)
+                    .pNext(nextChain);
+                nextChain = vk13.address();
+            } else if (hasKhrDynamicRendering) {
+                dynamicRenderingFeatures = VkPhysicalDeviceDynamicRenderingFeaturesKHR.calloc(stack)
+                    .sType(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR)
+                    .pNext(nextChain);
+                nextChain = dynamicRenderingFeatures.address();
+            }
+
+            if (apiMajor > 1 || (apiMajor == 1 && apiMinor >= 2)) {
+                vk12 = VkPhysicalDeviceVulkan12Features.calloc(stack)
+                    .sType(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES)
+                    .pNext(nextChain);
+                nextChain = vk12.address();
+            }
+
+            VkPhysicalDeviceFeatures2 features2 = VkPhysicalDeviceFeatures2.calloc(stack)
+                .sType(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2)
+                .pNext(nextChain);
 
             vkGetPhysicalDeviceFeatures2(device, features2);
 
             // VK12 core fields (zeroed on <1.2 devices — acceptable, extension fallback below)
-            descriptorIndexing = vk12.descriptorIndexing();
-            // timelineSemaphore: core in 1.2; OR backed by VK_KHR_timeline_semaphore on 1.1
-            timelineSemaphores =
-                vk12.timelineSemaphore() || hasKhrTimelineSemaphore;
-            // bufferDeviceAddress: core in 1.2; OR backed by VK_KHR_buffer_device_address on 1.1
-            bufferDeviceAddress =
-                vk12.bufferDeviceAddress() || hasKhrBufferDeviceAddr;
+            if (vk12 != null) {
+                descriptorIndexing = vk12.descriptorIndexing();
+                timelineSemaphores = vk12.timelineSemaphore() || hasKhrTimelineSemaphore;
+                bufferDeviceAddress = vk12.bufferDeviceAddress() || hasKhrBufferDeviceAddr;
+            } else {
+                descriptorIndexing = false;
+                timelineSemaphores = hasKhrTimelineSemaphore;
+                bufferDeviceAddress = hasKhrBufferDeviceAddr;
+            }
 
-            dynamicRendering =
-                vk13.dynamicRendering() || hasKhrDynamicRendering;
-            synchronization2 = vk13.synchronization2();
+            if (vk13 != null) {
+                dynamicRendering = vk13.dynamicRendering();
+                synchronization2 = vk13.synchronization2();
+            } else if (dynamicRenderingFeatures != null) {
+                dynamicRendering = dynamicRenderingFeatures.dynamicRendering();
+                synchronization2 = false; // Sync2 is Vulkan 1.3 core only
+            } else {
+                dynamicRendering = false;
+                synchronization2 = false;
+            }
 
             // Base VkPhysicalDeviceFeatures — available at all Vulkan versions
             multiDrawIndirect = features2.features().multiDrawIndirect();
@@ -427,13 +448,17 @@ public final class PhysicalDeviceSelector {
             return HardwareCapabilityTier.UNSUPPORTED;
         }
 
-        if (hasMeshShader) {
+        boolean isVulkan14OrHigher = apiMajor > 1 || (apiMajor == 1 && apiMinor >= 4);
+        boolean isVulkan13OrHigher = apiMajor > 1 || (apiMajor == 1 && apiMinor >= 3);
+        boolean isVulkan12OrHigher = apiMajor > 1 || (apiMajor == 1 && apiMinor >= 2);
+
+        if (isVulkan14OrHigher && hasMeshShader) {
             return HardwareCapabilityTier.TIER_1;
         }
-        if (hasDynamicRendering && hasTimelineSemaphore) {
+        if (isVulkan13OrHigher && hasDynamicRendering && hasTimelineSemaphore) {
             return HardwareCapabilityTier.TIER_2;
         }
-        if (hasBufferDeviceAddress && hasMultiDrawIndirect) {
+        if (isVulkan12OrHigher && hasBufferDeviceAddress && hasMultiDrawIndirect) {
             return HardwareCapabilityTier.TIER_3;
         }
         if (hasConditionalRendering) {

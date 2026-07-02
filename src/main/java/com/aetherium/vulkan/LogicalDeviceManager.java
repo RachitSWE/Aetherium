@@ -59,6 +59,7 @@ public final class LogicalDeviceManager {
         VkPhysicalDeviceFeatures2 features2 = null;
         VkPhysicalDeviceVulkan12Features vk12Features = null;
         VkPhysicalDeviceVulkan13Features vk13Features = null;
+        VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingFeatures = null;
         VkPhysicalDeviceMeshShaderFeaturesEXT meshFeatures = null;
         VkPhysicalDeviceConditionalRenderingFeaturesEXT condFeatures = null;
 
@@ -131,9 +132,10 @@ public final class LogicalDeviceManager {
 
             // --- Tier 2+: Vulkan 1.3 core features ---
             if (
-                selector.selectedSupportsDynamicRendering() ||
-                selector.selectedSupportsSynchronization2() ||
-                selector.selectedSupportsTimelineSemaphores()
+                tier.hasVulkan13Features() && (
+                    selector.selectedSupportsDynamicRendering() ||
+                    selector.selectedSupportsSynchronization2()
+                )
             ) {
                 vk13Features = VkPhysicalDeviceVulkan13Features.calloc()
                     .sType(
@@ -158,13 +160,26 @@ public final class LogicalDeviceManager {
                 }
 
                 nextChain = vk13Features.address();
+            } else if (selector.selectedSupportsDynamicRendering()) {
+                dynamicRenderingFeatures = VkPhysicalDeviceDynamicRenderingFeaturesKHR.calloc()
+                    .sType(
+                        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR
+                    )
+                    .dynamicRendering(true)
+                    .pNext(nextChain);
+                nextChain = dynamicRenderingFeatures.address();
+                AetheriumClient.LOGGER.info(
+                    "[Aetherium] Feature chain: dynamicRendering (KHR extension) ENABLED"
+                );
             }
 
             // --- Tier 3+: Vulkan 1.2 core features ---
             if (
-                selector.selectedSupportsTimelineSemaphores() ||
-                selector.selectedSupportsBufferDeviceAddress() ||
-                selector.selectedSupportsDescriptorIndexing()
+                tier.hasVulkan12Features() && (
+                    selector.selectedSupportsTimelineSemaphores() ||
+                    selector.selectedSupportsBufferDeviceAddress() ||
+                    selector.selectedSupportsDescriptorIndexing()
+                )
             ) {
                 vk12Features = VkPhysicalDeviceVulkan12Features.calloc()
                     .sType(
@@ -299,6 +314,9 @@ public final class LogicalDeviceManager {
             }
             if (vk13Features != null) {
                 vk13Features.free();
+            }
+            if (dynamicRenderingFeatures != null) {
+                dynamicRenderingFeatures.free();
             }
             if (vk12Features != null) {
                 vk12Features.free();
