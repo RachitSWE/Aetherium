@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Window.class)
+@Mixin(value = Window.class, priority = 900)
 public class WindowMixin {
 
     @Inject(method = "<init>", at = @At("RETURN"))
@@ -145,5 +145,17 @@ public class WindowMixin {
             ctx.cleanupApplication(ctx.getLogicalDevice());
         }
         ctx.destroy();
+    }
+
+    @Inject(method = "onFramebufferResize", at = @At("TAIL"), require = 0)
+    private void onFramebufferSizeChanged(long window, int width, int height, CallbackInfo ci) {
+        VulkanContext ctx = VulkanContext.getInstance();
+        if (ctx.getLogicalDevice() != null && ctx.getSurface() != VK_NULL_HANDLE) {
+            AetheriumClient.LOGGER.info(
+                "[Aetherium] Window resized — onFramebufferResize triggered (width={}, height={}).",
+                width,
+                height
+            );
+        }
     }
 }
