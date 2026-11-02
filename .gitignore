@@ -1,22 +1,35 @@
+# Build & Dependency Artifacts
 .gradle/
 build/
 out/
 classes/
 docs/
-*.launch
+bin/
+
+# IDE & Editor Configurations
 .idea/
 *.iml
 *.ipr
 *.iws
 .settings/
 .vscode/
-bin/
 .classpath
 .project
+*.launch
+
+# OS Metadata & Logs
 *.DS_Store
-run/
+Thumbs.db
+*.log
 hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
 
+# Minecraft Runtime Directory
+run/
+
+# Agent Workflow & Project Governance (Local Session Data)
+GEMINI.md
+.agents/
+.gemini/
