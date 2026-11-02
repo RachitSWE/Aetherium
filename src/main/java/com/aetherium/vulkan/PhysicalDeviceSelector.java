@@ -43,24 +43,6 @@ public final class PhysicalDeviceSelector {
     private static final int SCORE_CPU_DEVICE = 100;
     private static final int SCORE_VRAM_UNIT_BYTES = 64 * 1024 * 1024;
 
-    private record DeviceCandidate(
-        VkPhysicalDevice device,
-        String name,
-        HardwareCapabilityTier tier,
-        long vramBytes,
-        int score,
-        QueueFamilyIndices queueFamilies,
-        // Feature flags — drive tier classification AND are forwarded to Task 1.4 logical device setup
-        boolean supportsMeshShader,
-        boolean supportsDynamicRendering,
-        boolean supportsSynchronization2,
-        boolean supportsTimelineSemaphores,
-        boolean supportsBufferDeviceAddress,
-        boolean supportsMultiDrawIndirect,
-        boolean supportsDescriptorIndexing,
-        boolean supportsConditionalRendering
-    ) {}
-
     private VkPhysicalDevice selectedDevice;
     private HardwareCapabilityTier selectedTier =
         HardwareCapabilityTier.UNSUPPORTED;
@@ -88,8 +70,9 @@ public final class PhysicalDeviceSelector {
         List<DeviceCandidate> candidates;
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer pDeviceCount = stack.ints(0);
-            VulkanUtils.vkCheck(
-                vkEnumeratePhysicalDevices(instance, pDeviceCount, null)
+            VulkanUtils.checkVk(
+                vkEnumeratePhysicalDevices(instance, pDeviceCount, null),
+                "Enumerate physical device count"
             );
 
             int deviceCount = pDeviceCount.get(0);
@@ -106,8 +89,9 @@ public final class PhysicalDeviceSelector {
             );
 
             org.lwjgl.PointerBuffer pDevices = stack.mallocPointer(deviceCount);
-            VulkanUtils.vkCheck(
-                vkEnumeratePhysicalDevices(instance, pDeviceCount, pDevices)
+            VulkanUtils.checkVk(
+                vkEnumeratePhysicalDevices(instance, pDeviceCount, pDevices),
+                "Enumerate physical devices"
             );
 
             candidates = new ArrayList<>(deviceCount);
@@ -731,13 +715,14 @@ public final class PhysicalDeviceSelector {
 
             IntBuffer pSupported = stack.ints(0);
 
-            VulkanUtils.vkCheck(
+            VulkanUtils.checkVk(
                 vkGetPhysicalDeviceSurfaceSupportKHR(
                     selectedDevice,
                     existing.graphicsFamily,
                     surface,
                     pSupported
-                )
+                ),
+                "Check graphics queue presentation support"
             );
             if (pSupported.get(0) == VK_TRUE) {
                 resolvedPresent = existing.graphicsFamily;
@@ -747,13 +732,14 @@ public final class PhysicalDeviceSelector {
                 for (int i = 0; i < familyCount; i++) {
                     if (i == existing.graphicsFamily) continue; // already checked
                     pSupported.put(0, 0);
-                    VulkanUtils.vkCheck(
+                    VulkanUtils.checkVk(
                         vkGetPhysicalDeviceSurfaceSupportKHR(
                             selectedDevice,
                             i,
                             surface,
                             pSupported
-                        )
+                        ),
+                        "Check candidate queue presentation support"
                     );
                     if (pSupported.get(0) == VK_TRUE) {
                         resolvedPresent = i;
