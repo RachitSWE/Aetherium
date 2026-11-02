@@ -4,22 +4,31 @@
   "version": "${version}",
   "name": "Aetherium",
   "description": "A AAA-tier Vulkan rendering engine for Minecraft Fabric 1.21.11. Aetherium eliminates CPU bottlenecks using a modern GPU-driven geometry pipeline, compute-based culling, bindless resources, and FSR 3 temporal upscaling to deliver massive FPS gains and buttery smooth frametimes at extreme render distances.",
-  "authors": ["Me!"],
+  "authors": [
+    "RachitSWE"
+  ],
   "contact": {
-    "homepage": "https://fabricmc.net/",
-    "sources": "https://github.com/FabricMC/fabric-example-mod"
+    "homepage": "https://github.com/RachitSWE/Aetherium",
+    "sources": "https://github.com/RachitSWE/Aetherium"
   },
-  "license": "CC0-1.0",
+  "license": "All Rights Reserved",
   "icon": "assets/aetherium/icon.png",
   "environment": "client",
   "entrypoints": {
-    "client": ["com.aetherium.AetheriumClient"]
+    "client": [
+      "com.aetherium.AetheriumClient"
+    ]
   },
-  "mixins": ["aetherium.mixins.json"],
+  "mixins": [
+    "aetherium.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.19.3",
     "minecraft": "~1.21.11",
     "java": ">=21",
     "fabric-api": ">=0.141.4"
+  },
+  "breaks": {
+    "vulkanmod": "*"
   }
 }

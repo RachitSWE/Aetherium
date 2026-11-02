@@ -7,6 +7,7 @@ version = project.mod_version
 group = project.maven_group
 
 repositories {
+	mavenCentral()
 }
 
 dependencies {
@@ -30,6 +31,8 @@ dependencies {
 	include "org.lwjgl:lwjgl-shaderc:${project.lwjgl_version}:natives-linux"
 	implementation "org.joml:joml:${project.joml_version}"
 	implementation "com.google.code.gson:gson:2.10.1"
+	testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
 processResources {
@@ -42,6 +45,11 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 21
+	it.options.encoding = "UTF-8"
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
 }
 
 java {
@@ -54,7 +62,7 @@ java {
 jar {
 	inputs.property "projectName", project.name
 
-	from("LICENSE") {
+	from("LICENSE.md") {
 		rename { "${it}_${project.name}"}
 	}
 }
