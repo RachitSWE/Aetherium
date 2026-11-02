@@ -40,6 +40,7 @@ public final class LogicalDeviceManager {
     private VkQueue graphicsQueue;
     private VkQueue computeQueue;
     private VkQueue transferQueue;
+    private VkQueue presentQueue;
     private boolean destroyed = false;
 
     public void createLogicalDevice(
@@ -79,6 +80,9 @@ public final class LogicalDeviceManager {
             uniqueFamilies.add(queues.graphicsFamily);
             uniqueFamilies.add(queues.computeFamily);
             uniqueFamilies.add(queues.transferFamily);
+            if (queues.presentFamily >= 0) {
+                uniqueFamilies.add(queues.presentFamily);
+            }
 
             int uniqueCount = uniqueFamilies.size();
             AetheriumClient.LOGGER.info(
@@ -87,7 +91,7 @@ public final class LogicalDeviceManager {
                 uniqueFamilies
             );
 
-            FloatBuffer priorities = stack.floats(1.0f, 0.8f, 0.8f);
+            FloatBuffer priorities = stack.floats(1.0f, 0.8f, 0.8f, 0.8f);
 
             VkDeviceQueueCreateInfo.Buffer queueCreateInfos =
                 VkDeviceQueueCreateInfo.calloc(uniqueCount, stack);
@@ -246,8 +250,9 @@ public final class LogicalDeviceManager {
                 .pNext(features2.address());
 
             PointerBuffer pDevice = stack.mallocPointer(1);
-            VulkanUtils.vkCheck(
-                vkCreateDevice(physicalDevice, deviceCreateInfo, null, pDevice)
+            VulkanUtils.checkVk(
+                vkCreateDevice(physicalDevice, deviceCreateInfo, null, pDevice),
+                "vkCreateDevice"
             );
             logicalDevice = new VkDevice(
                 pDevice.get(0),
@@ -269,6 +274,13 @@ public final class LogicalDeviceManager {
 
             vkGetDeviceQueue(logicalDevice, queues.transferFamily, 0, pQueue);
             transferQueue = new VkQueue(pQueue.get(0), logicalDevice);
+
+            if (queues.presentFamily >= 0) {
+                vkGetDeviceQueue(logicalDevice, queues.presentFamily, 0, pQueue);
+                presentQueue = new VkQueue(pQueue.get(0), logicalDevice);
+            } else {
+                presentQueue = graphicsQueue;
+            }
 
             // -----------------------------------------------------------------
             // 7. Log queue retrieval summary
@@ -338,16 +350,22 @@ public final class LogicalDeviceManager {
             return;
         }
         if (logicalDevice != null) {
+            vkDeviceWaitIdle(logicalDevice);
             vkDestroyDevice(logicalDevice, null);
             logicalDevice = null;
             graphicsQueue = null;
             computeQueue = null;
             transferQueue = null;
+            presentQueue = null;
             AetheriumClient.LOGGER.info(
                 "[Aetherium] Logical Device destroyed."
             );
         }
         destroyed = true;
+    }
+
+    public VkQueue getPresentQueue() {
+        return presentQueue != null ? presentQueue : graphicsQueue;
     }
 
     public VkDevice getLogicalDevice() {

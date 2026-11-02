@@ -15,15 +15,21 @@ import org.lwjgl.vulkan.*;
 
 public class VulkanContext {
 
-    private static VulkanContext instance;
+    private static volatile VulkanContext instance;
 
     private VulkanContext() {}
 
     public static VulkanContext getInstance() {
-        if (instance == null) {
-            instance = new VulkanContext();
+        VulkanContext localRef = instance;
+        if (localRef == null) {
+            synchronized (VulkanContext.class) {
+                localRef = instance;
+                if (localRef == null) {
+                    instance = localRef = new VulkanContext();
+                }
+            }
         }
-        return instance;
+        return localRef;
     }
 
     private VkInstance vkInstance;
@@ -208,7 +214,10 @@ public class VulkanContext {
             }
 
             PointerBuffer pInstance = stack.mallocPointer(1);
-            VulkanUtils.vkCheck(vkCreateInstance(createInfo, null, pInstance));
+            VulkanUtils.checkVk(
+                vkCreateInstance(createInfo, null, pInstance),
+                "vkCreateInstance"
+            );
             vkInstance = new VkInstance(pInstance.get(0), createInfo);
 
             AetheriumClient.LOGGER.info(
@@ -308,13 +317,14 @@ public class VulkanContext {
             createInfo.pfnUserCallback(this.debugCallback);
 
             long[] pDebugMessenger = new long[1];
-            VulkanUtils.vkCheck(
+            VulkanUtils.checkVk(
                 vkCreateDebugUtilsMessengerEXT(
                     vkInstance,
                     createInfo,
                     null,
                     pDebugMessenger
-                )
+                ),
+                "vkCreateDebugUtilsMessengerEXT"
             );
             debugMessenger = pDebugMessenger[0];
 
@@ -382,7 +392,31 @@ public class VulkanContext {
         return surfaceHandle;
     }
 
+    public void handleWindowResize(int newWidth, int newHeight) {
+        if (newWidth <= 0 || newHeight <= 0) {
+            AetheriumClient.LOGGER.warn(
+                "[Aetherium] Window minimized ({}x{}); deferring swapchain recreation.",
+                newWidth,
+                newHeight
+            );
+            return;
+        }
+        if (swapchainManager != null && logicalDeviceManager != null && surfaceHandle != VK_NULL_HANDLE) {
+            swapchainManager.recreate(
+                logicalDeviceManager.getLogicalDevice(),
+                physicalDeviceSelector.getSelectedDevice(),
+                surfaceHandle,
+                physicalDeviceSelector.getSelectedQueueFamilies(),
+                newWidth,
+                newHeight
+            );
+        }
+    }
+
     public void destroy() {
+        if (logicalDeviceManager != null && logicalDeviceManager.getLogicalDevice() != null) {
+            vkDeviceWaitIdle(logicalDeviceManager.getLogicalDevice());
+        }
         if (swapchainManager != null && logicalDeviceManager != null) {
             swapchainManager.destroy(logicalDeviceManager.getLogicalDevice());
             swapchainManager = null;

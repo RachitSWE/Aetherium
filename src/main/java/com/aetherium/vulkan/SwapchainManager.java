@@ -66,11 +66,24 @@ public final class SwapchainManager {
         int framebufferW,
         int framebufferH
     ) {
+        if (framebufferW <= 0 || framebufferH <= 0) {
+            AetheriumClient.LOGGER.warn(
+                "[Aetherium] Swapchain recreation skipped — window minimized ({}×{}).",
+                framebufferW,
+                framebufferH
+            );
+            return;
+        }
+
         AetheriumClient.LOGGER.info(
             "[Aetherium] Swapchain recreation triggered ({}×{}).",
             framebufferW,
             framebufferH
         );
+
+        if (device != null) {
+            vkDeviceWaitIdle(device);
+        }
 
         destroyImageViews(device);
 
@@ -99,6 +112,9 @@ public final class SwapchainManager {
     }
 
     public void destroy(VkDevice device) {
+        if (device != null) {
+            vkDeviceWaitIdle(device);
+        }
         destroyImageViews(device);
         if (swapchain != VK_NULL_HANDLE) {
             vkDestroySwapchainKHR(device, swapchain, null);
@@ -260,18 +276,21 @@ public final class SwapchainManager {
             }
 
             LongBuffer pSwapchain = stack.mallocLong(1);
-            VulkanUtils.vkCheck(
-                vkCreateSwapchainKHR(device, createInfo, null, pSwapchain)
+            VulkanUtils.checkVk(
+                vkCreateSwapchainKHR(device, createInfo, null, pSwapchain),
+                "vkCreateSwapchainKHR"
             );
             swapchain = pSwapchain.get(0);
 
-            VulkanUtils.vkCheck(
-                vkGetSwapchainImagesKHR(device, swapchain, pCount, null)
+            VulkanUtils.checkVk(
+                vkGetSwapchainImagesKHR(device, swapchain, pCount, null),
+                "vkGetSwapchainImagesKHR count"
             );
             int actualImageCount = pCount.get(0);
             LongBuffer pImages = stack.mallocLong(actualImageCount);
-            VulkanUtils.vkCheck(
-                vkGetSwapchainImagesKHR(device, swapchain, pCount, pImages)
+            VulkanUtils.checkVk(
+                vkGetSwapchainImagesKHR(device, swapchain, pCount, pImages),
+                "vkGetSwapchainImagesKHR images"
             );
 
             swapchainImages = new long[actualImageCount];
@@ -315,8 +334,9 @@ public final class SwapchainManager {
             LongBuffer pView = stack.mallocLong(1);
             for (int i = 0; i < swapchainImages.length; i++) {
                 viewInfo.image(swapchainImages[i]);
-                VulkanUtils.vkCheck(
-                    vkCreateImageView(device, viewInfo, null, pView)
+                VulkanUtils.checkVk(
+                    vkCreateImageView(device, viewInfo, null, pView),
+                    "vkCreateImageView"
                 );
                 swapchainImageViews[i] = pView.get(0);
             }
