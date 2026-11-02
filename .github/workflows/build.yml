@@ -27,17 +27,24 @@ jobs:
             vulkan-tools \
             libvulkan1 \
             vulkan-validationlayers
+      - name: configure headless lavapipe icd
+        run: |
+          echo "Listing available Vulkan ICD manifests:"
+          ls -la /usr/share/vulkan/icd.d/ || true
+          # Discover Lavapipe ICD manifest (Ubuntu uses lvp_icd.json, Arch/Fedora uses lvp_icd.x86_64.json)
+          LVP_PATH=$(find /usr/share/vulkan/icd.d /etc/vulkan/icd.d -name "*lvp*.json" 2>/dev/null | head -n 1)
+          if [ -z "$LVP_PATH" ]; then
+            echo "::error::Lavapipe ICD manifest not found in standard directories!"
+            exit 1
+          fi
+          echo "Discovered Lavapipe ICD manifest at: $LVP_PATH"
+          echo "VK_ICD_FILENAMES=$LVP_PATH" >> $GITHUB_ENV
+          echo "LIBGL_ALWAYS_SOFTWARE=true" >> $GITHUB_ENV
       - name: verify headless vulkan driver
-        env:
-          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
-          LIBGL_ALWAYS_SOFTWARE: "true"
         run: vulkaninfo --summary
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build and test
-        env:
-          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
-          LIBGL_ALWAYS_SOFTWARE: "true"
         run: ./gradlew build
       - name: capture build artifacts
         uses: actions/upload-artifact@v4
