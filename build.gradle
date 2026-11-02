@@ -50,6 +50,8 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	systemProperty "org.lwjgl.util.Debug", "true"
+	systemProperty "org.lwjgl.util.DebugAllocator", "true"
 }
 
 java {
