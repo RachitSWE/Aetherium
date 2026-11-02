@@ -1,8 +1,11 @@
 package com.aetherium.vulkan;
 
+import java.nio.FloatBuffer;
+import org.joml.Matrix4f;
+
 /**
  * Custom matrix math utility for Aetherium coordinate conversions.
- * Implements column-major matrices matching standard shader layouts.
+ * Implements column-major matrices matching standard SPIR-V shader layouts.
  */
 public final class VulkanMatrixHelper {
 
@@ -39,34 +42,83 @@ public final class VulkanMatrixHelper {
     }
 
     /**
-     * Converts an existing OpenGL projection matrix [-1, 1] to a Vulkan projection matrix [0, 1]
-     * and applies Y-axis inversion.
+     * Converts an existing OpenGL projection matrix [-1, 1] to a Vulkan Reversed-Z matrix [1, 0]
+     * with Y-axis inversion.
+     * Transformation formula:
+     * x_vk = x_gl
+     * y_vk = -y_gl
+     * z_vk = -0.5 * z_gl + 0.5 * w_gl = 0.5 * (w_gl - z_gl)
+     * w_vk = w_gl
      * Matrix is column-major.
      */
     public static void remapOpenGLToVulkanReversedZ(float[] glMatrix, float[] dest) {
-        // Remap matrix defined column-major:
-        // x_vk = x_gl
-        // y_vk = -y_gl
-        // z_vk = 0.5 * z_gl + 0.5 * w_gl (Reversed-Z is applied after by swapping components)
-        
         dest[0] = glMatrix[0];
         dest[1] = -glMatrix[1];
-        dest[2] = 0.5f * (glMatrix[2] + glMatrix[3]);
+        dest[2] = 0.5f * (glMatrix[3] - glMatrix[2]);
         dest[3] = glMatrix[3];
 
         dest[4] = glMatrix[4];
         dest[5] = -glMatrix[5];
-        dest[6] = 0.5f * (glMatrix[6] + glMatrix[7]);
+        dest[6] = 0.5f * (glMatrix[7] - glMatrix[6]);
         dest[7] = glMatrix[7];
 
         dest[8] = glMatrix[8];
         dest[9] = -glMatrix[9];
-        dest[10] = 0.5f * (glMatrix[10] + glMatrix[11]);
+        dest[10] = 0.5f * (glMatrix[11] - glMatrix[10]);
         dest[11] = glMatrix[11];
 
         dest[12] = glMatrix[12];
         dest[13] = -glMatrix[13];
-        dest[14] = 0.5f * (glMatrix[14] + glMatrix[15]);
+        dest[14] = 0.5f * (glMatrix[15] - glMatrix[14]);
         dest[15] = glMatrix[15];
+    }
+
+    /**
+     * In-place conversion of an existing JOML Matrix4f from OpenGL NDC to Vulkan Reversed-Z.
+     * Operates without any heap allocation to comply with PRD AP-2.
+     */
+    public static Matrix4f remapOpenGLToVulkanReversedZ(Matrix4f matrix) {
+        return remapOpenGLToVulkanReversedZ(matrix, matrix);
+    }
+
+    /**
+     * Converts a source OpenGL Matrix4f to a destination Vulkan Reversed-Z Matrix4f.
+     * Operates without heap allocations.
+     */
+    public static Matrix4f remapOpenGLToVulkanReversedZ(Matrix4f src, Matrix4f dest) {
+        float m00 = src.m00();
+        float m01 = -src.m01();
+        float m02 = 0.5f * (src.m03() - src.m02());
+        float m03 = src.m03();
+
+        float m10 = src.m10();
+        float m11 = -src.m11();
+        float m12 = 0.5f * (src.m13() - src.m12());
+        float m13 = src.m13();
+
+        float m20 = src.m20();
+        float m21 = -src.m21();
+        float m22 = 0.5f * (src.m23() - src.m22());
+        float m23 = src.m23();
+
+        float m30 = src.m30();
+        float m31 = -src.m31();
+        float m32 = 0.5f * (src.m33() - src.m32());
+        float m33 = src.m33();
+
+        dest.set(
+            m00, m01, m02, m03,
+            m10, m11, m12, m13,
+            m20, m21, m22, m23,
+            m30, m31, m32, m33
+        );
+        return dest;
+    }
+
+    /**
+     * Writes a column-major Matrix4f directly into an off-heap direct FloatBuffer without allocating Java wrapper objects.
+     */
+    public static void writeToBuffer(Matrix4f matrix, FloatBuffer dest) {
+        matrix.get(dest);
     }
 }
