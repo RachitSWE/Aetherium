@@ -42,6 +42,10 @@ public class VulkanContext {
 
     private SwapchainManager swapchainManager;
 
+    private com.aetherium.vulkan.memory.VmaManager vmaManager;
+
+    private com.aetherium.vulkan.memory.VramBudgetMonitor vramBudgetMonitor;
+
     private long surfaceHandle = VK_NULL_HANDLE;
 
     public void initHardware() {
@@ -62,8 +66,26 @@ public class VulkanContext {
             physicalDeviceSelector
         );
 
+        boolean isBda = physicalDeviceSelector.selectedSupportsBufferDeviceAddress();
+        boolean isBudget = PhysicalDeviceSelector.checkExtensionSupport(
+            physicalDeviceSelector.getSelectedDevice(),
+            "VK_EXT_memory_budget"
+        );
+        this.vmaManager = new com.aetherium.vulkan.memory.VmaManager();
+        this.vmaManager.init(
+            vkInstance,
+            physicalDeviceSelector.getSelectedDevice(),
+            logicalDeviceManager.getLogicalDevice(),
+            isBda,
+            isBudget
+        );
+        this.vramBudgetMonitor = new com.aetherium.vulkan.memory.VramBudgetMonitor(
+            physicalDeviceSelector.getSelectedDevice(),
+            isBudget
+        );
+
         AetheriumClient.LOGGER.info(
-            "[Aetherium] Hardware context initialized successfully."
+            "[Aetherium] Hardware context and VMA initialized successfully."
         );
     }
 
@@ -429,6 +451,10 @@ public class VulkanContext {
             );
             surfaceHandle = VK_NULL_HANDLE;
         }
+        if (vmaManager != null) {
+            vmaManager.destroy();
+            vmaManager = null;
+        }
         if (logicalDeviceManager != null) {
             logicalDeviceManager.destroy();
             logicalDeviceManager = null;
@@ -445,5 +471,13 @@ public class VulkanContext {
             vkDestroyInstance(vkInstance, null);
             vkInstance = null;
         }
+    }
+
+    public com.aetherium.vulkan.memory.VmaManager getVmaManager() {
+        return this.vmaManager;
+    }
+
+    public com.aetherium.vulkan.memory.VramBudgetMonitor getVramBudgetMonitor() {
+        return this.vramBudgetMonitor;
     }
 }

@@ -206,7 +206,7 @@ public final class PhysicalDeviceSelector {
             "[Aetherium] ╔═══════════════════════════════════════════════════════════╗"
         );
         AetheriumClient.LOGGER.info(
-            "[Aetherium] ║           SELECTED PHYSICAL DEVICE                        ║"
+            "[Aetherium] ║           SELECTED PHYSICAL DEVICE                                        ║"
         );
         AetheriumClient.LOGGER.info(
             "[Aetherium] ╠═══════════════════════════════════════════════════════════╣"
@@ -470,7 +470,7 @@ public final class PhysicalDeviceSelector {
         return maxVram;
     }
 
-    private static boolean checkExtensionSupport(
+    public static boolean checkExtensionSupport(
         VkPhysicalDevice device,
         String extensionName
     ) {
